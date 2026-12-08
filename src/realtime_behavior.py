@@ -57,6 +57,7 @@ def webcam_session_worker(context) -> None:
             "Set VISIONCLASS_BEHAVIOR_MODEL to an existing checkpoint."
         )
 
+    print(f"Behavior checkpoint: {settings.behavior_model}")
     try:
         model = YOLO(str(settings.behavior_model))
     except Exception as exc:
@@ -161,6 +162,7 @@ def main(device_spec: str | None = None) -> int:
         )
         return 1
 
+    print(f"Behavior checkpoint: {settings.behavior_model}")
     try:
         model = YOLO(str(settings.behavior_model))
     except Exception as exc:

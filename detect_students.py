@@ -6,7 +6,7 @@
 #
 # Superseded by:
 #   src/realtime_behavior.py  — webcam inference with central configuration
-#   src/classroom_tracking.py — person tracking + behavior association
+#   scripts/utilities/classroom_tracking.py — person tracking + behavior association
 #
 # Kept as a separate reference demo; its camera/model work is guarded below.
 from pathlib import Path

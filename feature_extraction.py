@@ -2,7 +2,7 @@
 #
 # Standalone webcam demo that extracts facial and body posture features using
 # Google MediaPipe (FaceMesh + Pose). Runs independently from the YOLO app and
-# reuses the calculations in src/features.py.
+# reuses the calculations in scripts/utilities/features.py.
 #
 # Status: this file pre-dates the src/ refactor and has not been integrated.
 # The extracted features (EAR, head pose, body lean) are not consumed by any
@@ -11,7 +11,7 @@
 # Kept as a standalone manual demo; it is not imported by the application.
 import cv2
 import mediapipe as mp
-from src.features import extract_features
+from scripts.utilities.features import extract_features
 
 
 # ============================================================

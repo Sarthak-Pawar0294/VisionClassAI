@@ -327,6 +327,8 @@ def process_video(
     show_preview: bool = False,
     output_root: Path | str | None = None,
     overwrite_output: bool = False,
+    max_frames: int | None = None,
+    max_pixels: int | None = None,
 ) -> dict:
     """Run the existing tracker/history pipeline with injectable job controls.
 
@@ -372,6 +374,8 @@ def process_video(
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) & ~1
         if width <= 0 or height <= 0:
             raise RuntimeError("Could not read valid dimensions from the source video.")
+        if max_pixels is not None and width * height > max_pixels:
+            raise RuntimeError("Video resolution exceeds the configured pixel limit.")
         fps = float(cap.get(cv2.CAP_PROP_FPS))
         if not math.isfinite(fps) or fps <= 0:
             fps = 25.0
@@ -397,6 +401,8 @@ def process_video(
         behavior_cache = BehaviorCache(max_age=30)
 
         while not stop_requested():
+            if max_frames is not None and frame_number >= max_frames:
+                raise RuntimeError("Video exceeds the configured frame-count limit during decoding.")
             try:
                 ret, frame = cap.read()
             except Exception as exc:

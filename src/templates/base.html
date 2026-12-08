@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a0d13">
+  <meta name="theme-color" content="#f5f4f0">
   <title>{% block title %}VisionClass{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
@@ -11,23 +11,37 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="app-shell">
-    <header class="topbar">
+    <aside class="sidebar">
       <a class="brand" href="{{ url_for('live_page') }}" aria-label="VisionClass home">
-        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span><strong>VisionClass</strong><small>LOCAL BEHAVIOR ANALYSIS</small></span>
+        <svg class="brand-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+          <rect width="22" height="22" rx="5"></rect>
+          <path d="M5 13h2v4H5zm5-7h2v11h-2zm5 4h2v7h-2z"></path>
+        </svg>
+        <strong>VisionClass</strong>
       </a>
-      <div class="topbar-status"><span class="status-dot" aria-hidden="true"></span><span>Private workspace</span><span class="status-separator">·</span><span>127.0.0.1</span></div>
       <nav class="primary-nav" aria-label="Main navigation">
-        <a class="{% if active_page == 'live' %}active{% endif %}" href="{{ url_for('live_page') }}" {% if active_page == 'live' %}aria-current="page"{% endif %}>Live</a>
+        <a class="{% if active_page == 'live' %}active{% endif %}" href="{{ url_for('live_page') }}" {% if active_page == 'live' %}aria-current="page"{% endif %}>Live session</a>
         <a class="{% if active_page == 'video' %}active{% endif %}" href="{{ url_for('video_page') }}" {% if active_page == 'video' %}aria-current="page"{% endif %}>Video analysis</a>
-        <a class="{% if active_page == 'analytics' %}active{% endif %}" href="{{ url_for('analytics_page') }}" {% if active_page == 'analytics' %}aria-current="page"{% endif %}>Sessions &amp; analytics</a>
+        <a class="{% if active_page == 'analytics' %}active{% endif %}" href="{{ url_for('analytics_page') }}" {% if active_page == 'analytics' %}aria-current="page"{% endif %}>Runs &amp; analytics</a>
       </nav>
-    </header>
-    <main id="main" class="page-content">
-      {% block content %}{% endblock %}
-    </main>
-    <footer class="footer"><span>VisionClass runs on this computer.</span><span>Behavior labels are model observations, not student identities.</span></footer>
+      <div class="sidebar-status" aria-label="Local camera status">
+        <div class="sidebar-status-row">
+          <span class="status-dot idle" id="shell-camera-dot" aria-hidden="true"></span>
+          <span id="shell-camera-status" aria-live="polite">Camera idle</span>
+        </div>
+        <div class="sidebar-status-row sidebar-status-secondary">
+          <span id="shell-fps-status" aria-live="polite">Local only</span>
+        </div>
+      </div>
+    </aside>
+    <div class="app-main">
+      <main id="main" class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="footer"><span>VisionClass runs on this computer.</span></footer>
+    </div>
   </div>
+  <script src="{{ url_for('static', filename='js/shell.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

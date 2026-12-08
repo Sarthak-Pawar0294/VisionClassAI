@@ -1,92 +1,20 @@
-from collections import Counter
-from pathlib import Path
+"""Compatibility shim for the relocated standalone VisionClass command."""
 
-import cv2
+from importlib import import_module as _import_module
+from pathlib import Path as _Path
+import sys as _sys
 
-
-# ============================================================
-# Configuration
-# ============================================================
-
-DATASET_ROOT = (
-    Path(__file__).resolve().parent.parent
-    / "datasets"
-    / "student_classroom_behavior"
-)
-TEST_IMAGES = DATASET_ROOT / "test" / "images"
-
-
-def main() -> int:
-    if not TEST_IMAGES.is_dir():
-        print(f"Test image directory not found: {TEST_IMAGES}")
-        print("Restore the canonical dataset under datasets/student_classroom_behavior.")
-        return 1
-
-    image_extensions = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-    resolutions = []
-    failed = []
-
-    for image_path in sorted(TEST_IMAGES.iterdir()):
-        if (
-            not image_path.is_file()
-            or image_path.suffix.lower() not in image_extensions
-        ):
-            continue
-
-        image = cv2.imread(str(image_path))
-        if image is None:
-            failed.append(image_path.name)
-            continue
-
-        height, width = image.shape[:2]
-        resolutions.append((width, height))
-
-    print("=" * 70)
-    print("VisionClass - Test Image Resolution Analysis")
-    print("=" * 70)
-    print()
-    print(f"Test directory: {TEST_IMAGES}")
-    print(f"Images analyzed: {len(resolutions)}")
-    print(f"Failed images:   {len(failed)}")
-    print()
-    print("=" * 70)
-    print("RESOLUTION DISTRIBUTION")
-    print("=" * 70)
-
-    counts = Counter(resolutions)
-    for resolution, count in counts.most_common():
-        width, height = resolution
-        percentage = count / len(resolutions) * 100
-        print(
-            f"{width} x {height:<5} : "
-            f"{count:4} images "
-            f"({percentage:6.2f}%)"
-        )
-
-    if resolutions:
-        widths = [width for width, _ in resolutions]
-        heights = [height for _, height in resolutions]
-        print()
-        print("=" * 70)
-        print("SUMMARY")
-        print("=" * 70)
-        print(
-            f"Width  - min: {min(widths)}, "
-            f"max: {max(widths)}, "
-            f"average: {sum(widths) / len(widths):.1f}"
-        )
-        print(
-            f"Height - min: {min(heights)}, "
-            f"max: {max(heights)}, "
-            f"average: {sum(heights) / len(heights):.1f}"
-        )
-
-    print()
-    print("=" * 70)
-    print("ANALYSIS COMPLETE")
-    print("=" * 70)
-    return 0
-
+_PROJECT_ROOT = str(_Path(__file__).resolve().parents[1])
+if _PROJECT_ROOT not in _sys.path:
+    _sys.path.insert(0, _PROJECT_ROOT)
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import runpy as _runpy
+    _runpy.run_module("scripts.diagnostics.analyze_image_resolutions", run_name="__main__")
+else:
+    _implementation = _import_module("scripts.diagnostics.analyze_image_resolutions")
+    # Re-export every non-dunder name explicitly from the implementation
+    # namespace, including private helpers used by existing imports and tests.
+    for _name, _value in vars(_implementation).items():
+        if not (_name.startswith("__") and _name.endswith("__")):
+            globals()[_name] = _value

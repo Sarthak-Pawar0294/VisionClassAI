@@ -2,6 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const fileInput = $("video-file");
   const form = $("upload-form");
+  const dropzone = $("video-dropzone");
   const maxBytes = 1024 ** 3;
   const allowed = new Set([".mp4", ".avi", ".mov", ".mkv"]);
   let runId = "";
@@ -12,6 +13,28 @@
     const file = fileInput.files && fileInput.files[0];
     $("file-name").textContent = file ? `${file.name} · ${(file.size / (1024 ** 2)).toFixed(1)} MiB` : "No file selected";
     $("upload-error").hidden = true;
+  });
+  ["dragenter", "dragover"].forEach((type) => dropzone.addEventListener(type, (event) => {
+    event.preventDefault();
+    dropzone.classList.add("is-dragover");
+  }));
+  ["dragleave", "dragend", "drop"].forEach((type) => dropzone.addEventListener(type, (event) => {
+    event.preventDefault();
+    dropzone.classList.remove("is-dragover");
+  }));
+  dropzone.addEventListener("drop", (event) => {
+    const files = Array.from(event.dataTransfer?.files || []);
+    if (!files.length) return;
+    const transfer = new DataTransfer();
+    files.forEach((file) => transfer.items.add(file));
+    fileInput.files = transfer.files;
+    fileInput.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+  dropzone.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      fileInput.click();
+    }
   });
 
   function showError(message) {

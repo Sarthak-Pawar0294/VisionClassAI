@@ -116,6 +116,25 @@ def test_decoder_rejects_open_but_undecodable_file(monkeypatch, tmp_path):
         store.validate_decoder(run_id, video)
 
 
+@pytest.mark.parametrize("count,fps,width,height,limit,message", [
+    (101, 25.0, 1920, 1080, "frames", "frame-count"),
+    (100, 10.0, 1920, 1080, "duration", "duration"),
+    (10, 25.0, 3840, 2160, "pixels", "resolution"),
+])
+def test_decoder_rejects_video_resource_limits(monkeypatch, tmp_path, count, fps, width, height, limit, message):
+    kwargs = {"max_frames": 100, "max_duration_seconds": 4, "max_pixels": 1920 * 1080}
+    store = video_jobs.RunStore(tmp_path / "runs", **kwargs)
+    run_id, video, _ = store.create_upload("large.mp4", io.BytesIO(b"video"), 20)
+    values = {video_jobs.cv2.CAP_PROP_FRAME_COUNT: count, video_jobs.cv2.CAP_PROP_FPS: fps,
+              video_jobs.cv2.CAP_PROP_FRAME_WIDTH: width, video_jobs.cv2.CAP_PROP_FRAME_HEIGHT: height}
+    capture = SimpleNamespace(isOpened=lambda: True, read=lambda: (True, np.zeros((2, 2, 3), dtype=np.uint8)),
+                              get=lambda key: values.get(key, 0), release=lambda: None)
+    monkeypatch.setattr(video_jobs.cv2, "VideoCapture", lambda _path: capture)
+    with pytest.raises(video_jobs.UploadValidationError, match=message) as error:
+        store.validate_decoder(run_id, video)
+    assert error.value.status_code == 413
+
+
 def test_run_ids_and_artifact_names_cannot_escape_run_directory(tmp_path):
     store = video_jobs.RunStore(tmp_path / "runs")
     with pytest.raises(video_jobs.UploadValidationError, match="Run not found"):

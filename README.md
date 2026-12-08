@@ -35,7 +35,7 @@
 
 VisionClass detects classroom behaviors in webcam streams and uploaded videos using a custom-trained **YOLO11** model. It adds optional person tracking, per-frame behavior history, and CSV-based summaries, all surfaced through a local Flask dashboard.
 
-The expanded **Flask application** supports live webcam sessions, uploaded-video analysis, and run-scoped analytics. The original standalone webcam CLI and its standard-library dashboard on port `8765` remain available during the migration.
+The expanded **Flask application** supports live webcam sessions, uploaded-video analysis, and run-scoped analytics. The original standalone webcam CLI and its standard-library dashboard on port `8765` remain available as a separate compatibility path.
 
 <!--
   📸 SCREENSHOTS
@@ -84,7 +84,7 @@ flowchart TD
     Outputs --> Flask
 
     CLI["Standalone webcam CLI"] --> LegacyDash["Std-lib dashboard<br/>127.0.0.1:8765"]
-    Demo["MediaPipe demo"] -.->|shared helpers| Features["src/features.py"]
+    Demo["MediaPipe demo"] -.->|shared helpers| Features["scripts/utilities/features.py"]
 ```
 
 The MediaPipe demo is separate from the YOLO pipeline. For the full implementation map and data flow, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -120,8 +120,8 @@ The first command creates the virtual environment. The second installs the CUDA 
 
 The app needs a behavior checkpoint, which is **not included** in this repository.
 
-1. Obtain an authorized `best.pt` from the project owner or an approved model release.
-2. Provide it in one of two ways. Either set `VISIONCLASS_BEHAVIOR_MODEL` to its path, or place it at a path such as `runs/<experiment>/weights/best.pt`. Without an override, VisionClass searches recursively for existing `runs/**/weights/best.pt` files and selects the newest by modification time.
+1. Obtain an authorized behavior `best.pt` from the project owner or an approved model release. Model weights are excluded from Git and are **not included** in this repository; provision them separately on each machine.
+2. By default, VisionClass expects `runs/detect/runs/phase6/visionclass_960-2/weights/best.pt`, resolved relative to the project root. To intentionally use another checkpoint, set `VISIONCLASS_BEHAVIOR_MODEL` to its path. Programmatic callers may also pass an explicit `behavior_model` argument, which takes priority over the environment variable. If the selected checkpoint is missing, configuration raises an actionable `FileNotFoundError`; VisionClass does not search for or fall back to another checkpoint.
 3. Video Analysis also requires a person checkpoint, set by `VISIONCLASS_PERSON_MODEL` (default `yolo11n.pt`). The web app reports an error if the configured file is missing. The standalone tracking CLI passes the configured path directly to Ultralytics, which may download the named model if it is unavailable.
 
 Model weights and training outputs are excluded from Git.
@@ -172,7 +172,7 @@ Defaults for the model, dataset, inference, and training live in `src/config.py`
 | Variable | Purpose | Default |
 |---|---|---|
 | `VISIONCLASS_DATASET_YAML` | Path to the YOLO `data.yaml` | — |
-| `VISIONCLASS_BEHAVIOR_MODEL` | Path to the behavior `best.pt` | Newest existing `runs/**/weights/best.pt` |
+| `VISIONCLASS_BEHAVIOR_MODEL` | Optional path to an alternative behavior checkpoint | `runs/detect/runs/phase6/visionclass_960-2/weights/best.pt` under the project root |
 | `VISIONCLASS_PERSON_MODEL` | Path to the person `yolo11n.pt` | `yolo11n.pt` |
 | `VISIONCLASS_VIDEO` | Input classroom video (standalone CLI) | — |
 | `VISIONCLASS_DEVICE` | `auto`, `cpu`, or a GPU index such as `0` or `1` | — |
@@ -228,21 +228,24 @@ The **Live** page starts and stops webcam jobs. The **Video Analysis** page acce
 
 ### Command-line tools
 
+Standalone development utilities now use the `scripts.*` package paths below. Previously documented `src.*` utility commands remain available through compatibility shims.
+
 | Task | Command |
 |---|---|
-| 🏋️ **Train** | `.\venv\Scripts\python.exe -B -m src.train_behavior` |
-| 📏 **Evaluate** (test split) | `.\venv\Scripts\python.exe -B -m src.evaluate_behavior` |
-| 🎞️ **Video inference** (behavior boxes only) | `.\venv\Scripts\python.exe -B -m src.video_behavior` |
-| 🧍 **Person tracking + behavior labels** | `.\venv\Scripts\python.exe -B -m src.classroom_tracking` |
+| 🏋️ **Train** | `.\venv\Scripts\python.exe -B -m scripts.training.train_behavior` |
+| 📏 **Evaluate** (test split) | `.\venv\Scripts\python.exe -B -m scripts.evaluation.evaluate_behavior` |
+| 🎞️ **Video inference** (behavior boxes only) | `.\venv\Scripts\python.exe -B -m scripts.utilities.video_behavior` |
+| 🧍 **Person tracking + behavior labels** | `.\venv\Scripts\python.exe -B -m scripts.utilities.classroom_tracking` |
 | 🕒 **Temporal history + CSV** | `.\venv\Scripts\python.exe -B -m src.behavior_history` |
 | 📷 **Standalone webcam** | `.\venv\Scripts\python.exe -B .\src\realtime_behavior.py --device 0` |
+| 🧪 **Long-video validation** | `.\venv\Scripts\python.exe -B -m scripts.validation.validate_long_video --video path\to\video.mp4` |
 
 <details>
 <summary><b>Where do the outputs go?</b></summary>
 
 <br>
 
-- `src.classroom_tracking` writes `data/videos/classroom_tracking.mp4`.
+- `scripts.utilities.classroom_tracking` writes `data/videos/classroom_tracking.mp4`.
 - `src.behavior_history` writes `data/videos/classroom_history.mp4`, `data/classroom_behavior_history.csv`, and `data/classroom_behavior_summary.csv`.
 
 </details>
@@ -257,11 +260,11 @@ The **Live** page starts and stops webcam jobs. The **Video Analysis** page acce
 
 The `-B` and `-p no:cacheprovider` flags avoid writing Python bytecode and `.pytest_cache`.
 
-The latest recorded full-suite result is **231 passed**. The tests were not rerun for this README update.
+The latest full-suite run after the source reorganization passed **245 tests** on 2026-12-05 (`venv\Scripts\pytest.exe -q -p no:cacheprovider`).
 
 ## ⚠️ Limitations & responsible use
 
-- **Quality varies.** Detection depends on camera angle, lighting, occlusion, and the chosen checkpoint. No accuracy benchmark or production-readiness claim is made.
+- **Quality varies.** Detection depends on camera angle, lighting, occlusion, and the chosen checkpoint. A held-out test-set evaluation is recorded in `data/phase10_1_final_model_evaluation_report.md`; it does not establish performance in every classroom or production readiness.
 - **Observations, not facts.** Behavior boxes are model outputs. Tracker IDs are video-scoped labels and do not establish real-world identity.
 - **No inference of intent.** Do not use behavior labels to infer comprehension, motivation, or misconduct.
 - **Privacy first.** Use classroom footage only with appropriate permission and a lawful basis. Keep identifiable media and run data local, and handle them according to applicable privacy requirements.
@@ -279,13 +282,16 @@ VisionClass/
 │   ├── static/               # local dashboard CSS and JavaScript
 │   ├── config.py             # paths, thresholds, device
 │   ├── association.py        # geometry + behavior-person matching
-│   ├── train_behavior.py
-│   ├── evaluate_behavior.py
-│   ├── video_behavior.py
 │   ├── realtime_behavior.py
-│   ├── classroom_tracking.py
 │   ├── behavior_history.py
-│   └── features.py           # shared MediaPipe helpers (separate from YOLO)
+│   └── generate_analytics_report.py
+├── scripts/
+│   ├── training/
+│   ├── evaluation/
+│   ├── diagnostics/
+│   ├── benchmarking/
+│   ├── validation/
+│   └── utilities/             # inference, tracking, dashboards, MediaPipe helpers
 ├── feature_extraction.py     # standalone MediaPipe webcam demo
 ├── tests/
 ├── data/

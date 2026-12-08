@@ -34,9 +34,12 @@ Safe parser checks that do not open a camera include:
 
 ```powershell
 .\venv\Scripts\python.exe -B -m src.realtime_behavior --help
-.\venv\Scripts\python.exe -B -m src.video_behavior --help
-.\venv\Scripts\python.exe -B -m src.train_behavior --help
-.\venv\Scripts\python.exe -B -m src.evaluate_behavior --help
+.\venv\Scripts\python.exe -B -m scripts.utilities.video_behavior --help
+.\venv\Scripts\python.exe -B -m scripts.training.train_behavior --help
+.\venv\Scripts\python.exe -B -m scripts.evaluation.evaluate_behavior --help
+.\venv\Scripts\python.exe -B -m src.video_behavior --help  # compatibility command
+.\venv\Scripts\python.exe -B -m src.train_behavior --help  # compatibility command
+.\venv\Scripts\python.exe -B -m src.evaluate_behavior --help  # compatibility command
 ```
 
 ## Repository map
@@ -53,11 +56,12 @@ Safe parser checks that do not open a camera include:
 | `src/association.py` | Geometry and behavior-to-person association helpers. |
 | `src/analyze_behavior.py` | Existing CSV aggregation semantics. |
 | `src/generate_analytics_report.py` | Markdown and run-scoped compact HTML reports, using the shared aggregation functions. |
-| `src/build_dashboard.py` | Separate detailed interactive dashboard CLI; its `generate_dashboard` name remains an alias to the compact report generator for existing command compatibility. |
-| `src/features.py`, `feature_extraction.py` | Reusable experimental MediaPipe feature calculations and a standalone webcam visualization that consumes those helpers; separate from the YOLO application. |
+| `scripts/utilities/build_dashboard.py` | Separate detailed interactive dashboard CLI; its `generate_dashboard` name remains an alias to the compact report generator. `src/build_dashboard.py` forwards the legacy import and CLI path. |
+| `scripts/utilities/features.py`, `feature_extraction.py` | Reusable experimental MediaPipe feature calculations and a standalone webcam visualization that consumes those helpers; `src/features.py` forwards the legacy import path. |
+| `src/<tool>.py` | Thin compatibility shims for previous `src` commands and imports; new commands should use the `scripts.*` packages. |
 | `tests/` | Unit, route, worker, upload, analytics, and configuration tests. |
 | `datasets/` | Dataset snapshots and explicit audit/cleaning utilities; do not run a cleaner casually. |
-| `scripts/` | Repository workflow validators and search helpers. |
+| `scripts/` | Training, evaluation, diagnostics, benchmarking, validation, and utility modules, plus repository workflow validators and search helpers. |
 
 ## Change conventions
 
@@ -72,12 +76,15 @@ Safe parser checks that do not open a camera include:
 
 | Command/tool | Effect when directly executed |
 |---|---|
-| `python -m src.analyze_image_resolutions` | Reads the canonical test image split and prints dimensions/statistics. |
-| `python -m src.analyze_device_box_sizes` | Reads canonical YOLO label files and prints normalized device-box statistics. |
-| `python -m src.analyze_errors --help` | Displays CLI options; a full invocation runs model inference and writes an error-analysis folder. |
-| `python -m src.diagnose_detections --help` | Displays CLI options; a full invocation runs model inference on image inputs and creates a new diagnostic output directory. |
-| `python -m src.benchmark_phase6_imgsz` | Runs model evaluation at its configured sizes and writes Ultralytics validation artifacts. It has no help-only mode. |
-| `python -m src.make_error_contact_sheet` | Reads selected dataset images and writes a contact sheet under `runs/`. Review the fixed output path before running. |
+| `python -m scripts.diagnostics.analyze_image_resolutions` | Reads the canonical test image split and prints dimensions/statistics. |
+| `python -m scripts.diagnostics.analyze_device_box_sizes` | Reads canonical YOLO label files and prints normalized device-box statistics. |
+| `python -m scripts.diagnostics.analyze_errors --help` | Displays CLI options; a full invocation runs model inference and writes an error-analysis folder. |
+| `python -m scripts.diagnostics.diagnose_detections --help` | Displays CLI options; a full invocation runs model inference on image inputs and creates a new diagnostic output directory. |
+| `python -m scripts.benchmarking.benchmark_phase6_imgsz` | Runs model evaluation at its configured sizes and writes Ultralytics validation artifacts. It has no help-only mode. |
+| `python -m scripts.benchmarking.benchmark_tiled_inference --help` | Displays tiled-inference benchmark options; actual execution requires dataset and model paths. |
+| `python -m scripts.diagnostics.make_error_contact_sheet` | Reads selected dataset images and writes a contact sheet under `runs/`. Review the fixed output path before running. |
+| `python -m scripts.validation.validate_long_video --help` | Displays long-video validation options; a full invocation runs the processing and report subprocesses. |
+| `python -m scripts.utilities.build_dashboard --help` | Displays options for the separate analytics dashboard utility. |
 | Dataset `audit_scb.py` | Scans the corresponding extracted or cleaned dataset snapshot and prints an audit. |
 | Dataset `inspect_bad.py` | Opens selected dataset images and writes preview images beside that utility. |
 | Dataset `clean_scb.py` | Copies the extracted snapshot and removes listed invalid annotation lines from the copy. It refuses to overwrite an existing destination. |

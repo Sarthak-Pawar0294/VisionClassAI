@@ -40,8 +40,11 @@ class UploadValidationError(ValueError):
 class RunStore:
     """Own generated run directories and strictly allowlisted artifact paths."""
 
-    def __init__(self, root: Path | str):
+    def __init__(self, root: Path | str, *, max_duration_seconds: int = 7200, max_frames: int = 180000, max_pixels: int = 8294400):
         self.root = Path(root).expanduser().resolve()
+        self.max_duration_seconds = max_duration_seconds
+        self.max_frames = max_frames
+        self.max_pixels = max_pixels
 
     def new_run_id(self) -> str:
         return uuid.uuid4().hex
@@ -108,6 +111,14 @@ class RunStore:
                 )
             count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
             fps = float(capture.get(cv2.CAP_PROP_FPS))
+            width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            if width > 0 and height > 0 and width * height > self.max_pixels:
+                raise UploadValidationError("Video resolution exceeds the configured pixel limit.", 413)
+            if count > self.max_frames:
+                raise UploadValidationError("Video exceeds the configured frame-count limit.", 413)
+            if count > 0 and fps > 0 and count / fps > self.max_duration_seconds:
+                raise UploadValidationError("Video exceeds the configured duration limit.", 413)
             return {
                 "total_frames": count if count > 0 else None,
                 "source_fps": fps if fps > 0 else None,
@@ -289,6 +300,7 @@ def make_video_worker(store: RunStore, run_id: str, input_path: Path) -> Callabl
                 raise RuntimeError(
                     f"Behavior model not found: {settings.behavior_model}. Set VISIONCLASS_BEHAVIOR_MODEL to an existing checkpoint."
                 )
+            print(f"Behavior checkpoint: {settings.behavior_model}")
             try:
                 person_model = YOLO(str(settings.person_model))
                 behavior_model = YOLO(str(settings.behavior_model))
@@ -334,6 +346,8 @@ def make_video_worker(store: RunStore, run_id: str, input_path: Path) -> Callabl
                 progress_callback=update,
                 output_status_callback=update_output_status,
                 output_root=directory,
+                max_frames=store.max_frames,
+                max_pixels=store.max_pixels,
             )
             if result["cancelled"] or context.stop_requested:
                 current = store.read_manifest(run_id) or manifest
@@ -377,7 +391,7 @@ def make_video_worker(store: RunStore, run_id: str, input_path: Path) -> Callabl
                 ("summary_csv", summary_path),
             ):
                 if store.add_artifact(run_id, key, path):
-                    artifacts[key] = ARTIFACT_FILENAMES[key]
+                    artifacts[key] = path.name
                 elif key == "annotated_video":
                     raise RuntimeError(
                         "Validated annotated video could not be registered as a run artifact."

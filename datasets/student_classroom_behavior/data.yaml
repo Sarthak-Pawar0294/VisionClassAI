@@ -1,0 +1,13 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 6
+names: ['handrise', 'read', 'sleep', 'stand', 'using_electronic_devices', 'write']
+
+roboflow:
+  workspace: steven-r2d9x
+  project: student_classroom_behavior
+  version: 1
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/steven-r2d9x/student_classroom_behavior/dataset/1

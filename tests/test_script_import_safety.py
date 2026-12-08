@@ -21,6 +21,20 @@ STANDALONE_TOOLS = [
     "src/benchmark_phase6_imgsz.py",
     "src/analyze_errors.py",
     "src/make_error_contact_sheet.py",
+    "scripts/training/train_behavior.py",
+    "scripts/evaluation/evaluate_behavior.py",
+    "scripts/diagnostics/analyze_errors.py",
+    "scripts/diagnostics/diagnose_detections.py",
+    "scripts/diagnostics/analyze_device_box_sizes.py",
+    "scripts/diagnostics/analyze_image_resolutions.py",
+    "scripts/diagnostics/make_error_contact_sheet.py",
+    "scripts/benchmarking/benchmark_phase6_imgsz.py",
+    "scripts/benchmarking/benchmark_tiled_inference.py",
+    "scripts/validation/validate_long_video.py",
+    "scripts/utilities/video_behavior.py",
+    "scripts/utilities/classroom_tracking.py",
+    "scripts/utilities/features.py",
+    "scripts/utilities/build_dashboard.py",
 ]
 
 

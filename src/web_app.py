@@ -30,6 +30,9 @@ LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
 DEFAULT_MAX_UPLOAD_BYTES = 1024 ** 3
 DEFAULT_MULTIPART_OVERHEAD_BYTES = 1024 ** 2
+DEFAULT_MAX_VIDEO_DURATION_SECONDS = 7200
+DEFAULT_MAX_VIDEO_FRAMES = 180000
+DEFAULT_MAX_VIDEO_PIXELS = 8294400
 CSRF_SESSION_KEY = "_visionclass_csrf_token"
 CSRF_HEADER = "X-CSRF-Token"
 
@@ -65,6 +68,9 @@ def create_app(
         MAX_MULTIPART_OVERHEAD_BYTES=int(
             os.environ.get("VISIONCLASS_MAX_MULTIPART_OVERHEAD_BYTES", DEFAULT_MULTIPART_OVERHEAD_BYTES)
         ),
+        MAX_VIDEO_DURATION_SECONDS=int(os.environ.get("VISIONCLASS_MAX_VIDEO_DURATION_SECONDS", DEFAULT_MAX_VIDEO_DURATION_SECONDS)),
+        MAX_VIDEO_FRAMES=int(os.environ.get("VISIONCLASS_MAX_VIDEO_FRAMES", DEFAULT_MAX_VIDEO_FRAMES)),
+        MAX_VIDEO_PIXELS=int(os.environ.get("VISIONCLASS_MAX_VIDEO_PIXELS", DEFAULT_MAX_VIDEO_PIXELS)),
         RUNS_DIR=Path(
             os.environ.get("VISIONCLASS_RUNS_DIR", PROJECT_ROOT / "data" / "visionclass_runs")
         ),
@@ -79,7 +85,7 @@ def create_app(
         raise ValueError("APP_PORT must be an integer from 1 to 65535.")
     if not app.config.get("SECRET_KEY"):
         raise ValueError("A non-empty Flask SECRET_KEY is required.")
-    for limit_key in ("MAX_UPLOAD_BYTES", "MAX_MULTIPART_OVERHEAD_BYTES"):
+    for limit_key in ("MAX_UPLOAD_BYTES", "MAX_MULTIPART_OVERHEAD_BYTES", "MAX_VIDEO_DURATION_SECONDS", "MAX_VIDEO_FRAMES", "MAX_VIDEO_PIXELS"):
         try:
             app.config[limit_key] = int(app.config[limit_key])
         except (TypeError, ValueError) as exc:
@@ -91,12 +97,21 @@ def create_app(
         app.config["MAX_UPLOAD_BYTES"] + app.config["MAX_MULTIPART_OVERHEAD_BYTES"]
     )
 
+    @app.get("/favicon.ico")
+    def favicon():
+        return app.send_static_file("favicon.svg")
+
     if session_manager is None:
         session_manager = SessionManager(
             {"webcam": webcam_worker or webcam_session_worker}
         )
     app.extensions["visionclass_session_manager"] = session_manager
-    run_store = RunStore(app.config["RUNS_DIR"])
+    run_store = RunStore(
+        app.config["RUNS_DIR"],
+        max_duration_seconds=app.config["MAX_VIDEO_DURATION_SECONDS"],
+        max_frames=app.config["MAX_VIDEO_FRAMES"],
+        max_pixels=app.config["MAX_VIDEO_PIXELS"],
+    )
     app.extensions["visionclass_run_store"] = run_store
     expected_host = f"{LOOPBACK_HOST}:{app.config['APP_PORT']}"
     expected_origin = f"http://{expected_host}"

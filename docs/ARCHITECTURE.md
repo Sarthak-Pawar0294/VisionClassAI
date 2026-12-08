@@ -13,11 +13,11 @@ This document describes the current source layout. It does not claim that every 
 | Legacy live path | `src/realtime_behavior.py`, `src/live_dashboard.py` | Standalone webcam CLI and standard-library dashboard on port 8765; kept independent of Flask. |
 | Video runs | `src/video_jobs.py` | Unique run directories, upload/decoder validation, manifests, video worker creation, analytics/report artifact generation, and safe artifact selection. |
 | Video history | `src/behavior_history.py`, `src/association.py` | Frame decoding, person/behavior inference, association, cached history rows, annotated output, history CSV, and per-tracker summary CSV. |
-| Analytics and reports | `src/analyze_behavior.py`, `src/generate_analytics_report.py`, `src/build_dashboard.py` | `analyze_behavior.py` owns CSV aggregation; `generate_analytics_report.py` owns run-scoped Markdown and compact HTML reports; `build_dashboard.py` owns the separate detailed interactive dashboard CLI and re-exports the compact generator for CLI compatibility. |
-| Optional tracking CLI | `src/classroom_tracking.py` | Standalone person tracking and behavior association workflow. |
-| Training/evaluation | `src/train_behavior.py`, `src/evaluate_behavior.py` | Explicit model training and evaluation commands; neither is part of normal app startup. |
-| Experimental helpers | `src/features.py`, `feature_extraction.py`, `features_test.py` | `src/features.py` owns reusable MediaPipe feature calculations; `feature_extraction.py` is a standalone webcam demo that consumes them, and neither is wired into YOLO inference. |
-| Maintenance tools | `src/analyze_*`, `src/benchmark_*`, `src/diagnose_detections.py`, dataset utilities | Explicitly invoked dataset/model diagnostics and validation. Some create output or perform inference when directly run. |
+| Analytics and reports | `src/analyze_behavior.py`, `src/generate_analytics_report.py`, `scripts/utilities/build_dashboard.py` | `analyze_behavior.py` owns CSV aggregation; `generate_analytics_report.py` owns run-scoped Markdown and compact HTML reports; the standalone detailed dashboard utility re-exports the compact generator. `src/build_dashboard.py` preserves the old import and CLI path. |
+| Optional tracking CLI | `scripts/utilities/classroom_tracking.py` | Standalone person tracking and behavior association workflow. `src/classroom_tracking.py` preserves the old command path. |
+| Training/evaluation | `scripts/training/train_behavior.py`, `scripts/evaluation/evaluate_behavior.py` | Explicit model training and evaluation commands; neither is part of normal app startup. Original `src` paths remain compatibility shims. |
+| Experimental helpers | `scripts/utilities/features.py`, `feature_extraction.py`, `features_test.py` | The MediaPipe helper module is consumed by the root webcam demo and is separate from YOLO inference. `src/features.py` preserves the old import path. |
+| Maintenance tools | `scripts/diagnostics/`, `scripts/benchmarking/`, `scripts/validation/` and dataset utilities | Explicitly invoked dataset/model diagnostics, benchmarks, and validation. Some create output or perform inference when directly run. |
 
 ## Dependency direction
 
@@ -39,7 +39,7 @@ flowchart TD
     Store --> CSV
     Store --> Analytics[src.analyze_behavior]
     Analytics --> Reports[src.generate_analytics_report]
-    Analytics --> Interactive[src.build_dashboard detailed CLI]
+    Analytics --> Interactive[scripts.utilities.build_dashboard detailed CLI]
     Reports --> Artifacts[MP4, CSV, Markdown, HTML]
     Browser --> Artifacts
     Legacy[src.realtime_behavior CLI] --> Dashboard[src.live_dashboard :8765]
@@ -65,5 +65,5 @@ The upload route asks `RunStore` to create an opaque run ID and isolated directo
 - The legacy standard-library dashboard remains a separate compatibility path on port 8765.
 - Model inference and association live outside route functions. Routes own HTTP validation and delegate jobs.
 - CSV schemas and aggregation formulas remain in the existing history/analytics modules.
-- The run-scoped compact dashboard implementation has one owner in `src.generate_analytics_report`; `src.build_dashboard` retains its CLI-facing `generate_dashboard` alias and separate detailed interactive generator.
-- The project currently uses a flat `src` package. Its major runtime responsibilities already have distinct modules; this refactor keeps that simple layout instead of introducing wrapper-only packages.
+- The run-scoped compact dashboard implementation has one owner in `src.generate_analytics_report`; `scripts.utilities.build_dashboard` retains the CLI-facing `generate_dashboard` alias and separate detailed interactive generator. `src.build_dashboard` is a compatibility shim.
+- The `src` package contains application runtime modules. Standalone development commands live in named `scripts` subpackages; thin `src` shims preserve established commands and imports.

@@ -44,37 +44,23 @@ def _path_from_env(env_key: str, default: Path) -> Path:
     return default
 
 
-def _discover_behavior_model(root: Path) -> Path:
-    """
-    Auto-discover the most recently trained behavior model under runs/.
+DEFAULT_BEHAVIOR_MODEL = Path("runs/detect/runs/phase6/visionclass_960-2/weights/best.pt")
 
-    Search rule:
-      1. Walk every directory matching runs/**/weights/best.pt (any depth).
-      2. Keep only those that actually exist on disk.
-      3. Sort by directory modification time (newest first).
-      4. Return the path of the newest valid best.pt.
 
-    If no valid model is found, return a sentinel Path that does NOT exist so
-    callers can detect the missing-model case and print a clear error message.
-
-    Override at any time via the VISIONCLASS_BEHAVIOR_MODEL environment variable.
-    """
-    runs_dir = root / "runs"
-    candidates: list[tuple[float, Path]] = []
-
-    if runs_dir.is_dir():
-        for best_pt in runs_dir.rglob("weights/best.pt"):
-            if best_pt.is_file():
-                mtime = best_pt.stat().st_mtime
-                candidates.append((mtime, best_pt))
-
-    if candidates:
-        # Newest (highest mtime) first
-        candidates.sort(key=lambda t: t[0], reverse=True)
-        return candidates[0][1]
-
-    # Sentinel: no trained model found
-    return root / "runs" / "detect" / "runs" / "visionclass_behavior" / "weights" / "best.pt"
+def _resolve_behavior_model(root: Path, configured: Path | str | None = None) -> Path:
+    """Resolve the configured checkpoint or the stable project default."""
+    value = configured if configured is not None else os.environ.get("VISIONCLASS_BEHAVIOR_MODEL")
+    path = Path(value).expanduser() if value else root / DEFAULT_BEHAVIOR_MODEL
+    if not path.is_absolute():
+        path = root / path
+    path = path.resolve()
+    if not path.is_file():
+        source = "VISIONCLASS_BEHAVIOR_MODEL" if value else "default checkpoint"
+        raise FileNotFoundError(
+            f"Behavior model checkpoint not found ({source}): {path}. "
+            "Set VISIONCLASS_BEHAVIOR_MODEL to an existing .pt checkpoint or restore the default model."
+        )
+    return path
 
 
 @dataclass(frozen=True)
@@ -124,15 +110,8 @@ def get_settings(
 ) -> Settings:
     root = PROJECT_ROOT
 
-    # Resolve behavior_model: explicit arg > env var > auto-discovery
-    if behavior_model:
-        resolved_behavior_model = Path(behavior_model).resolve()
-    else:
-        env_model = os.environ.get("VISIONCLASS_BEHAVIOR_MODEL")
-        if env_model:
-            resolved_behavior_model = Path(env_model).expanduser().resolve()
-        else:
-            resolved_behavior_model = _discover_behavior_model(root)
+    # Explicit argument > environment override > stable project-relative default.
+    resolved_behavior_model = _resolve_behavior_model(root, behavior_model)
 
     return Settings(
         project_root=root,

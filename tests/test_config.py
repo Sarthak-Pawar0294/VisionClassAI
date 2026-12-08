@@ -1,6 +1,5 @@
 """Tests for configuration helpers (no GPU required)."""
 
-import os
 from pathlib import Path
 
 from src.config import PROJECT_ROOT, get_settings, resolve_device
@@ -54,27 +53,20 @@ def test_dataset_yaml_from_env(monkeypatch, tmp_path):
     assert settings.dataset_yaml == dataset_yaml.resolve()
 
 
-def test_behavior_model_discovery_finds_newest_existing_best_pt(monkeypatch, tmp_path):
-    """Auto-discovery selects the newest existing runs/**/weights/best.pt."""
+def test_behavior_model_uses_stable_default_not_newer_unrelated_run(monkeypatch, tmp_path):
     import src.config as config
 
     monkeypatch.delenv("VISIONCLASS_BEHAVIOR_MODEL", raising=False)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
 
-    older = tmp_path / "runs" / "phase-a" / "weights" / "best.pt"
-    newer = tmp_path / "runs" / "nested" / "phase-b" / "weights" / "best.pt"
-    ignored = tmp_path / "runs" / "phase-c" / "best.pt"
-    for candidate in (older, newer, ignored):
+    intended = tmp_path / config.DEFAULT_BEHAVIOR_MODEL
+    unrelated = tmp_path / "runs" / "new-experiment" / "weights" / "best.pt"
+    for candidate in (intended, unrelated):
         candidate.parent.mkdir(parents=True, exist_ok=True)
         candidate.write_bytes(b"temporary test fixture; not model weights")
-
-    os.utime(older, (100, 100))
-    os.utime(newer, (200, 200))
-    os.utime(ignored, (300, 300))
-
     settings = get_settings()
 
-    assert settings.behavior_model == newer.resolve()
+    assert settings.behavior_model == intended.resolve()
     assert settings.behavior_model.is_file()
 
 
@@ -87,12 +79,34 @@ def test_explicit_behavior_model_overrides_discovery(tmp_path):
 
 
 def test_env_behavior_model_overrides_discovery(monkeypatch, tmp_path):
-    """VISIONCLASS_BEHAVIOR_MODEL env var bypasses auto-discovery."""
+    """VISIONCLASS_BEHAVIOR_MODEL overrides the stable default."""
     fake_model = tmp_path / "env_best.pt"
     fake_model.write_bytes(b"")
     monkeypatch.setenv("VISIONCLASS_BEHAVIOR_MODEL", str(fake_model))
     settings = get_settings()
     assert settings.behavior_model == fake_model.resolve()
+
+
+def test_missing_explicit_behavior_model_fails_actionably(tmp_path):
+    import pytest
+
+    with pytest.raises(FileNotFoundError, match="VISIONCLASS_BEHAVIOR_MODEL.*existing .pt checkpoint"):
+        get_settings(behavior_model=tmp_path / "missing.pt")
+
+
+def test_behavior_model_default_is_independent_of_working_directory(monkeypatch, tmp_path):
+    import src.config as config
+
+    monkeypatch.delenv("VISIONCLASS_BEHAVIOR_MODEL", raising=False)
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    expected = tmp_path / config.DEFAULT_BEHAVIOR_MODEL
+    expected.parent.mkdir(parents=True)
+    expected.touch()
+    other_cwd = tmp_path / "other"
+    other_cwd.mkdir()
+    monkeypatch.chdir(other_cwd)
+
+    assert get_settings().behavior_model == expected.resolve()
 
 
 def test_no_hardcoded_windows_paths_in_settings():

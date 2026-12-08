@@ -1,8 +1,7 @@
 (() => {
   const classes = [
-    ["handrise", "Hand-raise observations", "#62d9bd"], ["read", "Reading detections", "#87b8ff"],
-    ["sleep", "Sleeping detections", "#c49cff"], ["stand", "Standing observations", "#ffbd72"],
-    ["using_electronic_devices", "Device-use detections", "#ff8f9a"], ["write", "Writing detections", "#e5d56f"],
+    ["handrise", "Hand raised"], ["read", "Reading"], ["sleep", "Sleeping"],
+    ["stand", "Standing"], ["using_electronic_devices", "Device use"], ["write", "Writing"],
   ];
   const $ = (id) => document.getElementById(id);
   const feed = $("live-feed");
@@ -20,12 +19,12 @@
 
   const cards = new Map();
   const visibleSeries = new Set(classes.map(([key]) => key));
-  classes.forEach(([key, label, color]) => {
+  classes.forEach(([key, label]) => {
     const card = document.createElement("article");
     card.className = "behavior-card";
-    card.innerHTML = `<div class="class-name"></div><div class="behavior-values"><strong>0</strong><span>boxes</span></div>`;
+    card.dataset.behavior = key;
+    card.innerHTML = `<span class="series-swatch" data-behavior="${key}" aria-hidden="true"></span><span class="class-name"></span><span class="behavior-values"><strong>0</strong></span>`;
     card.querySelector(".class-name").textContent = label;
-    card.style.setProperty("--series-color", color);
     $("behavior-grid").append(card);
     cards.set(key, card);
 
@@ -38,7 +37,7 @@
     toggle.setAttribute("aria-label", `Show ${label.toLowerCase()} trend`);
     const swatch = document.createElement("span");
     swatch.className = "series-swatch";
-    swatch.style.backgroundColor = color;
+    swatch.dataset.behavior = key;
     const text = document.createElement("span");
     text.textContent = label;
     toggleLabel.append(toggle, swatch, text);
@@ -64,11 +63,54 @@
 
   let latestHistory = null;
   const svg = $("trend-chart");
+  const tooltip = $("trend-tooltip");
+  const placeholderTitle = placeholder.querySelector("strong");
+  const placeholderDetail = placeholder.querySelector("span:last-child");
   const svgElement = (name, attributes = {}) => {
     const element = document.createElementNS("http://www.w3.org/2000/svg", name);
     Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
     return element;
   };
+
+  function setPlaceholder(title, detail) {
+    placeholderTitle.textContent = title;
+    placeholderDetail.textContent = detail;
+  }
+
+  function showChartTooltip(target) {
+    const index = Number(target.dataset.pointIndex);
+    const point = latestHistory && latestHistory.points && latestHistory.points[index];
+    if (!point) return;
+    const timestamp = Number(point.observed_at);
+    const time = Number.isFinite(timestamp)
+      ? new Date(timestamp * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"})
+      : "Time unavailable";
+    const counts = point.class_counts || {};
+    tooltip.textContent = `${time}\n${classes.map(([key, label]) => `${label}: ${Number(counts[key]) || 0}`).join("\n")}`;
+    tooltip.style.left = `${Math.min(70, Math.max(0, Number(target.getAttribute("cx")) / 8))}%`;
+    tooltip.style.top = `${Math.min(58, Math.max(0, Number(target.getAttribute("cy")) / 3))}%`;
+    tooltip.hidden = false;
+  }
+
+  svg.addEventListener("pointermove", (event) => {
+    const targets = [...svg.querySelectorAll("[data-point-index]")];
+    const nearest = targets.reduce((best, target) => {
+      const bounds = target.getBoundingClientRect();
+      const distance = Math.hypot(event.clientX - (bounds.left + bounds.width / 2), event.clientY - (bounds.top + bounds.height / 2));
+      return !best || distance < best.distance ? {target, distance} : best;
+    }, null);
+    if (nearest) showChartTooltip(nearest.target);
+  });
+  svg.addEventListener("pointerleave", () => {
+    if (!svg.contains(document.activeElement)) tooltip.hidden = true;
+  });
+  svg.addEventListener("focusin", (event) => {
+    const target = event.target.closest && event.target.closest("[data-point-index]");
+    if (target) showChartTooltip(target);
+  });
+  svg.addEventListener("focusout", (event) => {
+    if (!svg.contains(event.relatedTarget)) tooltip.hidden = true;
+  });
 
   function renderDistribution(points) {
     const root = $("window-distribution");
@@ -78,9 +120,14 @@
       totals[key] += Math.max(0, Number(point.class_counts && point.class_counts[key]) || 0);
     }));
     const maximum = Math.max(1, ...Object.values(totals));
-    classes.forEach(([key, label, color]) => {
+    classes.forEach(([key, label]) => {
       const row = document.createElement("div");
       row.className = "distribution-row";
+      row.dataset.behavior = key;
+      const swatch = document.createElement("span");
+      swatch.className = "series-swatch";
+      swatch.dataset.behavior = key;
+      swatch.setAttribute("aria-hidden", "true");
       const name = document.createElement("span");
       name.className = "distribution-label";
       name.textContent = label;
@@ -89,15 +136,15 @@
       const fill = document.createElement("span");
       fill.className = "distribution-fill";
       fill.style.width = `${(totals[key] / maximum) * 100}%`;
-      fill.style.backgroundColor = color;
+      fill.dataset.behavior = key;
       track.append(fill);
       const value = document.createElement("strong");
       value.textContent = totals[key].toLocaleString();
-      value.setAttribute("aria-label", `${label}: ${totals[key]} sampled-frame boxes`);
-      row.append(name, track, value);
+      value.setAttribute("aria-label", `${label}: ${totals[key]} sampled-frame detections`);
+      row.append(swatch, name, track, value);
       root.append(row);
     });
-    $("distribution-caption").textContent = `Sum of box counts across ${points.length.toLocaleString()} sampled frames in the last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}. A box in separate samples is counted again as a later observation.`;
+    $("distribution-caption").textContent = `Sampled-frame detections across ${points.length.toLocaleString()} frames in the last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}. Repeated detections in later samples count again.`;
   }
 
   function renderTrend(history) {
@@ -109,7 +156,6 @@
     svg.replaceChildren();
 
     const width = 800;
-    const height = 300;
     const left = 58;
     const right = 782;
     const top = 22;
@@ -118,27 +164,28 @@
     const windowSeconds = selectedWindow * 60;
     const firstX = now - windowSeconds;
     const maxObserved = Math.max(0, ...points.flatMap((point) => classes.map(([key]) => Number(point.class_counts && point.class_counts[key]) || 0)));
-    const tickStep = Math.max(1, Math.ceil(maxObserved / 4));
-    const maxY = tickStep * 4;
+    const maxY = Math.max(3, Math.ceil(maxObserved));
+    const tickCount = Math.min(4, maxY);
     const title = svgElement("title");
-    title.textContent = `Observed behavior box counts in the last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}`;
+    title.textContent = `Behavior detections in the last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}`;
     const description = svgElement("desc");
-    description.textContent = `${points.length} sampled webcam frames; each plotted value is the count of behavior boxes in one sampled frame.`;
+    description.textContent = `${points.length} sampled webcam frames; each plotted value is the number of behavior detections in one sampled frame.`;
     svg.append(title, description);
 
-    for (let tick = 0; tick <= 4; tick += 1) {
-      const y = bottom - ((tick * tickStep) / maxY) * (bottom - top);
+    for (let tick = 0; tick <= tickCount; tick += 1) {
+      const value = Math.round((tick * maxY) / tickCount);
+      const y = bottom - (value / maxY) * (bottom - top);
       svg.append(svgElement("line", {x1:left, y1:y, x2:right, y2:y, class:"chart-grid-line"}));
       const label = svgElement("text", {x:left - 10, y:y + 4, "text-anchor":"end", class:"chart-axis-label"});
-      label.textContent = String(tick * tickStep);
+      label.textContent = String(value);
       svg.append(label);
     }
     svg.append(svgElement("line", {x1:left, y1:top, x2:left, y2:bottom, class:"chart-axis-line"}));
     svg.append(svgElement("line", {x1:left, y1:bottom, x2:right, y2:bottom, class:"chart-axis-line"}));
 
     const timeLabels = [
-      [left, `−${selectedWindow}m`, "start"],
-      [(left + right) / 2, selectedWindow === 1 ? "−30s" : `−${selectedWindow / 2}m`, "middle"],
+      [left, `-${selectedWindow}m`, "start"],
+      [(left + right) / 2, selectedWindow === 1 ? "-30s" : `-${selectedWindow / 2}m`, "middle"],
       [right, "Now", "end"],
     ];
     timeLabels.forEach(([x, label, anchor]) => {
@@ -147,36 +194,53 @@
       svg.append(text);
     });
 
-    classes.forEach(([key, label, color]) => {
+    const coordinates = points.map((point) => {
+      const timestamp = Number(point.observed_at) || firstX;
+      const total = Math.max(0, ...classes.map(([key]) => Number(point.class_counts && point.class_counts[key]) || 0));
+      const x = left + Math.max(0, Math.min(1, (timestamp - firstX) / windowSeconds)) * (right - left);
+      const y = bottom - (total / maxY) * (bottom - top);
+      return {x, y, timestamp, point};
+    });
+    classes.forEach(([key]) => {
       if (!visibleSeries.has(key) || !hasPoints) return;
       const samples = points.map((point) => {
         const timestamp = Number(point.observed_at) || firstX;
         const count = Math.max(0, Number(point.class_counts && point.class_counts[key]) || 0);
         const x = left + Math.max(0, Math.min(1, (timestamp - firstX) / windowSeconds)) * (right - left);
         const y = bottom - (count / maxY) * (bottom - top);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+        return {x, y};
       });
-      if (samples.length > 1) {
-        svg.append(svgElement("polyline", {points:samples.join(" "), fill:"none", stroke:color, "stroke-width":"2.5", "stroke-linecap":"round", "stroke-linejoin":"round", class:"trend-line"}));
-      } else {
-        const [x, y] = samples[0].split(",");
-        svg.append(svgElement("circle", {cx:x, cy:y, r:"4", fill:color}));
-      }
+      const path = samples.reduce((d, sample, index) => index === 0
+        ? `M ${sample.x.toFixed(1)} ${sample.y.toFixed(1)}`
+        : `${d} H ${sample.x.toFixed(1)} V ${sample.y.toFixed(1)}`, "");
+      if (path) svg.append(svgElement("path", {d:path, class:"trend-line", "data-series":key}));
+    });
+
+    coordinates.forEach(({x, y, timestamp, point}, index) => {
+      const counts = point.class_counts || {};
+      const time = Number.isFinite(timestamp)
+        ? new Date(timestamp * 1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})
+        : "Time unavailable";
+      const ariaLabel = `${time}; ${classes.map(([key, label]) => `${label}: ${Number(counts[key]) || 0}`).join("; ")}`;
+      svg.append(svgElement("circle", {
+        cx:x.toFixed(1), cy:y.toFixed(1), r:"7", fill:"transparent", class:"chart-sample-target",
+        "data-point-index":index, tabindex:"0", role:"img", "aria-label":ariaLabel,
+      }));
     });
 
     const newest = points[points.length - 1];
     const age = history.data_freshness_seconds;
     const ageLabel = Number.isFinite(age) ? `${Math.floor(age)}s ago` : "time unavailable";
     $("trend-summary").textContent = !hasPoints
-      ? "Axes and all six behavior series are ready; sampled-frame observations will appear here."
+      ? "Axes and all six behavior series are ready; sampled-frame detections will appear here."
       : visibleSeries.size
-        ? `${points.length.toLocaleString()} sampled frames · latest sample frame ${Number(newest.frame_number || 0).toLocaleString()} · updated ${ageLabel}. A sampled box count is an observation, not a unique event or student.`
+        ? `${points.length.toLocaleString()} sampled frames - latest frame ${Number(newest.frame_number || 0).toLocaleString()} - updated ${ageLabel}. Counts are detections in sampled frames.`
         : "Choose at least one behavior series to display a trend.";
     const emptyTitle = $("trend-empty").querySelector("strong");
     const emptyMessage = $("trend-empty").querySelector("span");
     if (!hasPoints) {
       const active = ["starting", "running", "stop_requested"].includes(history.status);
-      emptyTitle.textContent = active ? "Waiting for webcam observations" : "No webcam observations in this window";
+      emptyTitle.textContent = active ? "Waiting for webcam detections" : "No webcam detections in this window";
       emptyMessage.textContent = active
         ? "The chart is ready. Zero detections will appear as zero-count samples once frames arrive."
         : "Start a camera session to populate the timestamped trend.";
@@ -194,13 +258,13 @@
     if (["completed", "cancelled"].includes(history.status)) {
       state.textContent = history.points && history.points.length
         ? `Session ${history.status}; showing the final ${history.points.length.toLocaleString()} sampled frames retained in memory.`
-        : `Session ${history.status}; no webcam observations were retained for this window.`;
+        : `Session ${history.status}; no webcam detections were retained for this window.`;
       return;
     }
     if (history.status === "error") {
       state.textContent = history.points && history.points.length
         ? `Session ended with an error; showing ${history.points.length.toLocaleString()} earlier sampled frames. Review the connection and inference status above.`
-        : "The webcam session ended with an error before observations were available. Review the status and recovery message above.";
+        : "The webcam session ended with an error before detections were available. Review the status and recovery message above.";
       state.classList.add("error");
       return;
     }
@@ -212,12 +276,12 @@
         Number(point.total_detections) === 0 || classes.every(([key]) => Number(point.class_counts && point.class_counts[key]) === 0)
       );
       state.textContent = noDetections
-        ? "Camera and inference are running. No behavior boxes were detected in the sampled frames; the graph is showing genuine zero counts."
-        : `Updating from timestamped webcam frame samples · selected window: last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}.`;
+        ? "Camera and inference are running. No behavior detections were found in the sampled frames; the graph is showing genuine zero counts."
+        : `Updating from timestamped webcam frame samples  -  selected window: last ${selectedWindow} ${selectedWindow === 1 ? "minute" : "minutes"}.`;
     } else if (["starting", "running", "stop_requested"].includes(history.status)) {
-      state.textContent = "Waiting for the first webcam observation in this time window.";
+      state.textContent = "Waiting for the first webcam detection sample in this time window.";
     } else {
-      state.textContent = "No webcam observations in this session yet. Start a camera session to build a trend.";
+      state.textContent = "No webcam detections in this session yet. Start a camera session to build a trend.";
     }
   }
 
@@ -252,13 +316,15 @@
       $("stream-chip").textContent = "Stream idle";
       $("stream-status").textContent = "Waiting for session";
       setDot("stream-dot", "idle");
+      setPlaceholder("Camera idle", "Start a session to connect to the configured webcam.");
       return;
     }
     if (currentStreamJob !== job.job_id) {
       currentStreamJob = job.job_id;
       streamRetry = 0;
       feed.hidden = false;
-      placeholder.hidden = true;
+      placeholder.hidden = false;
+      setPlaceholder("Connecting to camera", "Waiting for the first annotated frame.");
       feed.src = `/api/live/stream?job_id=${encodeURIComponent(job.job_id)}&r=${Date.now()}`;
       $("stream-chip").textContent = "Connecting to stream";
       $("stream-status").textContent = "Connecting";
@@ -267,14 +333,17 @@
   }
 
   feed.addEventListener("load", () => {
+    placeholder.hidden = true;
     $("stream-chip").textContent = "Stream connected";
     $("stream-status").textContent = "Connected";
     setDot("stream-dot", "connected");
     streamRetry = 0;
   });
   feed.addEventListener("error", () => {
+    placeholder.hidden = false;
+    setPlaceholder("Reconnecting to camera", "The live stream will retry automatically.");
     $("stream-chip").textContent = "Reconnecting…";
-    $("stream-status").textContent = "Disconnected · retrying";
+    $("stream-status").textContent = "Disconnected  -  retrying";
     setDot("stream-dot", "warning");
     if (currentStreamJob) {
       const jobId = currentStreamJob;
@@ -288,29 +357,31 @@
   function render(job) {
     const status = job.status || "idle";
     const active = job.worker_alive && ["starting", "running", "stop_requested"].includes(status);
+    startButton.hidden = active;
     startButton.disabled = active;
+    stopButton.hidden = !active;
     stopButton.disabled = !active || status === "stop_requested";
     startButton.textContent = job.job_type === "video" && active ? "Video job active" : status === "starting" ? "Starting…" : "Start camera";
     stopButton.textContent = status === "stop_requested" ? "Stopping…" : "Stop session";
-    const labels = {idle:"Ready to start",starting:"Starting session",running:"Session running",stop_requested:"Termination requested",completed:"Session complete",cancelled:"Session stopped",error:"Session error"};
-    $("job-label").textContent = job.job_type === "video" && active ? "Video analysis active" : labels[status] || status;
+    const labels = {idle:"Ready",starting:"Starting",running:`Running - ${duration(job.duration_seconds)}`,stop_requested:"Stopping",completed:"Stopped",cancelled:"Stopped",error:"Error"};
+    $("job-label").textContent = job.job_type === "video" && active ? "Video analysis running" : labels[status] || status;
     setDot("job-dot", status);
     $("camera-status").textContent = job.camera_status || "Idle";
     $("inference-status").textContent = job.inference_status || "Idle";
     setDot("camera-dot", job.camera_status || "idle");
     setDot("inference-dot", job.inference_status || "idle");
-    $("fps-value").innerHTML = Number.isFinite(job.processing_fps) && job.processing_fps >= 0 ? `${job.processing_fps.toFixed(1)} <small>FPS</small>` : "—";
+    $("fps-value").innerHTML = Number.isFinite(job.processing_fps) && job.processing_fps >= 0 ? `${job.processing_fps.toFixed(1)} <small>FPS</small>` : "N/A";
     const latestConfidence = Array.isArray(job.detections) && job.detections.length ? Number(job.detections[0].confidence) : NaN;
-    $("confidence-value").textContent = Number.isFinite(latestConfidence) ? `${(latestConfidence * 100).toFixed(1)}% · latest box` : "—";
+    $("confidence-value").textContent = Number.isFinite(latestConfidence) ? `${(latestConfidence * 100).toFixed(1)}% - latest detection` : "N/A";
     $("frame-label").textContent = job.frame_number ? `Frame ${job.frame_number.toLocaleString()}` : "No frames yet";
     $("latest-frame-chip").textContent = job.frame_number
-      ? `Frame ${job.frame_number.toLocaleString()} · ${Number(job.total_detections || 0).toLocaleString()} detections`
+      ? `Frame ${job.frame_number.toLocaleString()}  -  ${Number(job.total_detections || 0).toLocaleString()} detections`
       : "No frames yet";
     $("session-duration").textContent = duration(job.duration_seconds);
     $("session-time-label").textContent = job.job_type === "video" ? "Video job time" : "Session time";
     const sessionTotal = job.job_type === "video" ? job.behavior_detection_total : job.session_detection_total;
-    $("session-total-label").textContent = job.job_type === "video" ? "Video behavior-box detections" : "Frame-level box observations";
-    $("session-total").textContent = Number.isFinite(sessionTotal) ? sessionTotal.toLocaleString() : "—";
+    $("session-total-label").textContent = job.job_type === "video" ? "Video detections" : "Total detections";
+    $("session-total").textContent = Number.isFinite(sessionTotal) ? sessionTotal.toLocaleString() : "N/A";
     const frameCounts = job.class_counts || {};
     classes.forEach(([key]) => {
       const card = cards.get(key);
@@ -323,10 +394,10 @@
       $("data-freshness").textContent = "Webcam freshness unavailable during video analysis";
       setDot("freshness-dot", "idle");
     } else if (freshness === null) {
-      $("data-freshness").textContent = status === "running" ? "Waiting for first frame" : "No observations yet";
+      $("data-freshness").textContent = status === "running" ? "Waiting for first frame" : "No frame yet";
       setDot("freshness-dot", status === "error" ? "error" : status === "starting" ? "starting" : "idle");
     } else {
-      $("data-freshness").textContent = stale ? `Stale · ${Math.floor(freshness)}s since frame` : freshness < 2 ? "Updated just now" : `Updated ${Math.floor(freshness)}s ago`;
+      $("data-freshness").textContent = stale ? `Stale  -  ${Math.floor(freshness)}s since frame` : freshness < 2 ? "Updated just now" : `Updated ${Math.floor(freshness)}s ago`;
       setDot("freshness-dot", stale ? "starting" : "running");
     }
     const error = job.error;
@@ -356,7 +427,7 @@
       } else if (status === "completed" || status === "cancelled") {
         health.textContent = "The camera worker has stopped and released its resources.";
       } else {
-        health.textContent = "Start a webcam session to show the feed and recent sampled-frame observations.";
+        health.textContent = "Start a webcam session to show the feed and recent sampled-frame detections.";
       }
       $("action-message").textContent = job.job_type === "video" && active
         ? "Open Video Analysis to review progress. Stop session requests cancellation of the active job."
@@ -430,13 +501,22 @@
   });
   $("trend-window").addEventListener("change", () => {
     selectedWindow = Number($("trend-window").value);
+    document.querySelectorAll(".segmented-control [data-window]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.window) === selectedWindow));
+    });
     window.clearTimeout(historyTimer);
     if (!chartPaused) refreshHistory();
+  });
+  document.querySelector(".segmented-control").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-window]");
+    if (!button) return;
+    $("trend-window").value = button.dataset.window;
+    $("trend-window").dispatchEvent(new Event("change", {bubbles:true}));
   });
   $("chart-pause").addEventListener("click", () => {
     chartPaused = !chartPaused;
     const button = $("chart-pause");
-    button.textContent = chartPaused ? "Resume charts" : "Pause charts";
+    button.textContent = chartPaused ? "Resume" : "Pause";
     button.setAttribute("aria-pressed", String(chartPaused));
     if (latestHistory) updateChartState(latestHistory);
     window.clearTimeout(historyTimer);
