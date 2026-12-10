@@ -8,13 +8,14 @@ if str(_ROOT) not in sys.path:
 import cv2
 from ultralytics import YOLO
 
-from src.config import get_settings
+from src.config import get_settings, require_checkpoint_file
 
 
 def main(device_spec: str | None = None) -> None:
     settings = get_settings(device_spec=device_spec)
 
-    model = YOLO(str(settings.behavior_model))
+    behavior_path = require_checkpoint_file(settings.behavior_model)
+    model = YOLO(str(behavior_path))
 
     cap = cv2.VideoCapture(str(settings.video_path))
 

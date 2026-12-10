@@ -11,7 +11,7 @@ if str(_ROOT) not in sys.path:
 import cv2
 from ultralytics import YOLO
 
-from src.config import get_settings
+from src.config import get_settings, require_checkpoint_file
 from src.live_dashboard import BEHAVIOR_CLASSES, LiveDashboardServer, LiveDashboardState
 
 
@@ -51,15 +51,11 @@ def _open_webcam_capture(index: int):
 def webcam_session_worker(context) -> None:
     """Headless webcam worker used by the Flask session manager."""
     settings = get_settings()
-    if not settings.behavior_model.is_file():
-        raise RuntimeError(
-            f"Behavior model not found: {settings.behavior_model}. "
-            "Set VISIONCLASS_BEHAVIOR_MODEL to an existing checkpoint."
-        )
+    behavior_path = require_checkpoint_file(settings.behavior_model)
 
-    print(f"Behavior checkpoint: {settings.behavior_model}")
+    print(f"Behavior checkpoint: {behavior_path}")
     try:
-        model = YOLO(str(settings.behavior_model))
+        model = YOLO(str(behavior_path))
     except Exception as exc:
         raise RuntimeError(
             f"Could not load behavior model {settings.behavior_model}: {exc}"
@@ -153,18 +149,11 @@ def webcam_session_worker(context) -> None:
 
 def main(device_spec: str | None = None) -> int:
     settings = get_settings(device_spec=device_spec)
+    behavior_path = require_checkpoint_file(settings.behavior_model)
 
-    if not settings.behavior_model.is_file():
-        print(
-            f"ERROR: Behavior model not found: {settings.behavior_model}. "
-            "Set VISIONCLASS_BEHAVIOR_MODEL to an existing checkpoint.",
-            file=sys.stderr,
-        )
-        return 1
-
-    print(f"Behavior checkpoint: {settings.behavior_model}")
+    print(f"Behavior checkpoint: {behavior_path}")
     try:
-        model = YOLO(str(settings.behavior_model))
+        model = YOLO(str(behavior_path))
     except Exception as exc:
         print(
             f"ERROR: Could not load behavior model {settings.behavior_model}: {exc}",

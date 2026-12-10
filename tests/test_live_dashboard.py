@@ -229,18 +229,16 @@ def _install_minimal_realtime_mocks(monkeypatch, *, settings, model, capture, da
     monkeypatch.setattr(realtime_behavior.webbrowser, "open", Mock(return_value=True))
 
 
-def test_realtime_missing_model_reports_stderr_and_stops_before_camera(monkeypatch, tmp_path, capsys):
+def test_realtime_missing_model_raises_actionable_error_before_camera(monkeypatch, tmp_path):
     missing_model = tmp_path / "missing.pt"
     settings = _settings_with_model(missing_model)
     video_capture = Mock()
     monkeypatch.setattr(realtime_behavior, "get_settings", lambda **kwargs: settings)
     monkeypatch.setattr(realtime_behavior.cv2, "VideoCapture", video_capture)
 
-    assert realtime_behavior.main() == 1
+    with pytest.raises(FileNotFoundError, match="VISIONCLASS_BEHAVIOR_MODEL.*existing .pt file"):
+        realtime_behavior.main()
 
-    error = capsys.readouterr().err
-    assert "missing.pt" in error
-    assert "VISIONCLASS_BEHAVIOR_MODEL" in error
     video_capture.assert_not_called()
 
 

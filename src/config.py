@@ -48,17 +48,35 @@ DEFAULT_BEHAVIOR_MODEL = Path("runs/detect/runs/phase6/visionclass_960-2/weights
 
 
 def _resolve_behavior_model(root: Path, configured: Path | str | None = None) -> Path:
-    """Resolve the configured checkpoint or the stable project default."""
+    """Resolve the selected checkpoint path without requiring a local asset."""
     value = configured if configured is not None else os.environ.get("VISIONCLASS_BEHAVIOR_MODEL")
     path = Path(value).expanduser() if value else root / DEFAULT_BEHAVIOR_MODEL
     if not path.is_absolute():
         path = root / path
+    return path.resolve()
+
+
+def require_checkpoint_file(
+    checkpoint: Path | str,
+    *,
+    model_name: str = "Behavior model",
+    environment_variable: str = "VISIONCLASS_BEHAVIOR_MODEL",
+) -> Path:
+    """Validate a selected model asset immediately before loading it.
+
+    Configuration intentionally keeps model paths even when weights are not
+    provisioned locally. Actual model-loading paths should call this helper so
+    missing assets fail clearly and never trigger an implicit model fallback.
+    """
+    path = Path(checkpoint).expanduser()
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
     path = path.resolve()
     if not path.is_file():
-        source = "VISIONCLASS_BEHAVIOR_MODEL" if value else "default checkpoint"
         raise FileNotFoundError(
-            f"Behavior model checkpoint not found ({source}): {path}. "
-            "Set VISIONCLASS_BEHAVIOR_MODEL to an existing .pt checkpoint or restore the default model."
+            f"{model_name} checkpoint not found: {path}. "
+            f"Provision the checkpoint at this path or set {environment_variable} "
+            "to an existing .pt file."
         )
     return path
 

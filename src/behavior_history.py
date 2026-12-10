@@ -61,7 +61,7 @@ import cv2
 from ultralytics import YOLO
 
 from src.association import assign_behaviors_to_students, build_student_records, BehaviorCache
-from src.config import SUMMARY_BEHAVIOR_COLUMNS, get_settings
+from src.config import SUMMARY_BEHAVIOR_COLUMNS, get_settings, require_checkpoint_file
 
 # Number of frames between CSV flushes.  Lower = less data lost on crash;
 # higher = fewer file-write syscalls.
@@ -342,8 +342,16 @@ def process_video(
     output_root = Path(output_root) if output_root is not None else output_video.parent
     if output_video.exists() and not overwrite_output:
         raise RuntimeError(f"Refusing to overwrite an existing annotated output: {output_video}")
-    person_model = person_model or YOLO(str(settings.person_model))
-    behavior_model = behavior_model or YOLO(str(settings.behavior_model))
+    if person_model is None:
+        person_path = require_checkpoint_file(
+            settings.person_model,
+            model_name="Person model",
+            environment_variable="VISIONCLASS_PERSON_MODEL",
+        )
+        person_model = YOLO(str(person_path))
+    if behavior_model is None:
+        behavior_path = require_checkpoint_file(settings.behavior_model)
+        behavior_model = YOLO(str(behavior_path))
     history_csv.parent.mkdir(parents=True, exist_ok=True)
     summary_csv.parent.mkdir(parents=True, exist_ok=True)
     output_video.parent.mkdir(parents=True, exist_ok=True)
@@ -598,8 +606,14 @@ def process_video(
 
 def main(device_spec: str | None = None) -> None:
     settings = get_settings(device_spec=device_spec)
-    person_model = YOLO(str(settings.person_model))
-    behavior_model = YOLO(str(settings.behavior_model))
+    person_path = require_checkpoint_file(
+        settings.person_model,
+        model_name="Person model",
+        environment_variable="VISIONCLASS_PERSON_MODEL",
+    )
+    behavior_path = require_checkpoint_file(settings.behavior_model)
+    person_model = YOLO(str(person_path))
+    behavior_model = YOLO(str(behavior_path))
     print("=" * 60)
     print("VisionClass - Temporal Behavior Analysis")
     print("=" * 60)

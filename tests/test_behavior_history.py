@@ -22,8 +22,8 @@ import pytest
 # Helpers re-implementing the history CSV write logic for isolated testing.
 # (We call the real module constants rather than duplicating magic values.)
 # --------------------------------------------------------------------------
-from src.behavior_history import FLUSH_EVERY, HISTORY_FIELDNAMES
-from src.config import SUMMARY_BEHAVIOR_COLUMNS
+from src.behavior_history import FLUSH_EVERY, HISTORY_FIELDNAMES, process_video
+from src.config import SUMMARY_BEHAVIOR_COLUMNS, get_settings
 
 
 def _write_history_csv(
@@ -80,6 +80,29 @@ def _make_record(
 def _read_csv(path: Path) -> list[dict]:
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def test_process_video_reports_missing_behavior_checkpoint_before_opening_video(
+    monkeypatch, tmp_path
+):
+    """Configuration works without weights; inference fails clearly at initialization."""
+    import src.behavior_history as behavior_history
+
+    settings = get_settings(behavior_model=tmp_path / "missing-behavior.pt")
+
+    def unexpected_video_open(*_args):
+        raise AssertionError("Video capture must not start without the behavior checkpoint")
+
+    monkeypatch.setattr(behavior_history.cv2, "VideoCapture", unexpected_video_open)
+    with pytest.raises(FileNotFoundError, match="VISIONCLASS_BEHAVIOR_MODEL.*existing .pt file"):
+        process_video(
+            tmp_path / "input.mp4",
+            tmp_path / "history.csv",
+            tmp_path / "summary.csv",
+            tmp_path / "output.mp4",
+            settings=settings,
+            person_model=object(),
+        )
 
 
 # --------------------------------------------------------------------------

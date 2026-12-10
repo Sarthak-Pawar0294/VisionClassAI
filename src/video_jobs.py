@@ -16,7 +16,7 @@ from ultralytics import YOLO
 from src import analyze_behavior
 from src import generate_analytics_report
 from src.behavior_history import process_video
-from src.config import get_settings
+from src.config import get_settings, require_checkpoint_file
 
 
 ALLOWED_EXTENSIONS = frozenset({".mp4", ".avi", ".mov", ".mkv"})
@@ -292,18 +292,16 @@ def make_video_worker(store: RunStore, run_id: str, input_path: Path) -> Callabl
         context.report(camera_status="not_applicable", inference_status="starting", run_id=run_id, error=None)
         try:
             settings = get_settings()
-            if not settings.person_model.is_file():
-                raise RuntimeError(
-                    f"Person model not found: {settings.person_model}. Set VISIONCLASS_PERSON_MODEL to an existing checkpoint."
-                )
-            if not settings.behavior_model.is_file():
-                raise RuntimeError(
-                    f"Behavior model not found: {settings.behavior_model}. Set VISIONCLASS_BEHAVIOR_MODEL to an existing checkpoint."
-                )
+            person_path = require_checkpoint_file(
+                settings.person_model,
+                model_name="Person model",
+                environment_variable="VISIONCLASS_PERSON_MODEL",
+            )
+            behavior_path = require_checkpoint_file(settings.behavior_model)
             print(f"Behavior checkpoint: {settings.behavior_model}")
             try:
-                person_model = YOLO(str(settings.person_model))
-                behavior_model = YOLO(str(settings.behavior_model))
+                person_model = YOLO(str(person_path))
+                behavior_model = YOLO(str(behavior_path))
             except Exception as exc:
                 raise RuntimeError(f"Could not load configured detection model: {exc}") from exc
 

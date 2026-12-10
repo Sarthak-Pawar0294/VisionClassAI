@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from ultralytics import YOLO
 
-from src.config import get_settings
+from src.config import get_settings, require_checkpoint_file
 
 
 def _resolve_evaluation_imgsz(imgsz: int | None, inference_imgsz: int) -> int:
@@ -206,13 +206,7 @@ def main(
     # Check model
     # -----------------------------------------------------------------------
 
-    if not settings.behavior_model.is_file():
-
-        print(
-            "ERROR: Behavior model weights not found."
-        )
-
-        return
+    behavior_checkpoint = require_checkpoint_file(settings.behavior_model)
 
     # -----------------------------------------------------------------------
     # Check dataset
@@ -234,9 +228,7 @@ def main(
     # Load model
     # -----------------------------------------------------------------------
 
-    model = YOLO(
-        str(settings.behavior_model)
-    )
+    model = YOLO(str(behavior_checkpoint))
 
     # -----------------------------------------------------------------------
     # Run YOLO test evaluation

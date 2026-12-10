@@ -9,14 +9,20 @@ import cv2
 from ultralytics import YOLO
 
 from src.association import assign_behaviors_to_students, build_student_records, BehaviorCache
-from src.config import get_settings
+from src.config import get_settings, require_checkpoint_file
 
 
 def main(device_spec: str | None = None) -> None:
     settings = get_settings(device_spec=device_spec)
 
-    person_model = YOLO(str(settings.person_model))
-    behavior_model = YOLO(str(settings.behavior_model))
+    person_path = require_checkpoint_file(
+        settings.person_model,
+        model_name="Person model",
+        environment_variable="VISIONCLASS_PERSON_MODEL",
+    )
+    behavior_path = require_checkpoint_file(settings.behavior_model)
+    person_model = YOLO(str(person_path))
+    behavior_model = YOLO(str(behavior_path))
 
     cap = cv2.VideoCapture(str(settings.video_path))
 
