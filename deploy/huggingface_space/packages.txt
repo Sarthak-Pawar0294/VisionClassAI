@@ -1,0 +1,2 @@
+# FFmpeg executable used by the shared video writer (OS package, not pip).
+ffmpeg

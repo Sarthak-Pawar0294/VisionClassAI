@@ -123,7 +123,8 @@ def test_no_hardcoded_windows_paths_in_settings():
     source = inspect.getsource(cfg_module)
     assert "C:\\\\Users\\\\" not in source, \
         "Absolute Windows path found in config.py source"
-    assert "C:/Users/" not in source, \
+    windows_user_path_prefix = "C:/" + "Users" + "/"
+    assert windows_user_path_prefix not in source, \
         "Absolute Windows path found in config.py source"
 
     # Also verify that all resolved default paths sit under PROJECT_ROOT

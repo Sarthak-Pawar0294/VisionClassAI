@@ -31,6 +31,8 @@ The app's Flask session secret is generated in memory by `create_app`; there is 
 | `VISIONCLASS_HISTORY_CSV` | `data/classroom_behavior_history.csv` | Standalone history records. |
 | `VISIONCLASS_SUMMARY_CSV` | `data/classroom_behavior_summary.csv` | Standalone per-tracker summary. |
 
+The source-only release candidate does not include the default dataset YAML, dataset README metadata, or dataset images and labels. Training and evaluation require a separately provisioned, rights-cleared dataset export; set `VISIONCLASS_DATASET_YAML` to its YAML file. The default path describes the local development layout, not a file guaranteed to be present in the source package.
+
 ## Inference and training/evaluation
 
 | Variable | Default | Meaning |

@@ -47,6 +47,21 @@ def test_app_defaults_to_loopback_port_and_allows_environment_override(monkeypat
     assert overridden.config["APP_PORT"] == 8877
 
 
+def test_video_upload_guidance_matches_configured_server_limit(tmp_path):
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "test-secret",
+        "MAX_UPLOAD_BYTES": 2 * 1024 ** 2,
+        "RUNS_DIR": tmp_path / "runs",
+    })
+
+    response = app.test_client().get("/video")
+
+    assert response.status_code == 200
+    assert b"data-max-upload-bytes=\"2097152\"" in response.data
+    assert b"MP4, AVI, MOV or MKV - up to 2 MiB" in response.data
+
+
 @pytest.mark.parametrize("value", ["bad", "0", "65536"])
 def test_invalid_port_configuration_fails_clearly(monkeypatch, value):
     monkeypatch.setenv("VISIONCLASS_APP_PORT", value)

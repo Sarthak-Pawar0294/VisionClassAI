@@ -10,7 +10,7 @@ python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The main requirements use `opencv-python`, as required by Ultralytics. MediaPipe is optional and isolated in `requirements-mediapipe.txt`: MediaPipe requires `opencv-contrib-python`, and the two wheel distributions overlap in the `cv2` namespace, so install the demo in a separate environment. A fresh Python 3.12 environment was verified with these requirements, `pip check`, imports, and the full test suite; a clean Git clone has not been tested. CPU-only or non-Windows environments must select appropriate PyTorch wheels and adapt the three Torch pins.
+The main requirements use `opencv-python`, as required by Ultralytics. MediaPipe is optional and isolated in `requirements-mediapipe.txt`: MediaPipe requires `opencv-contrib-python`, and the two wheel distributions overlap in the `cv2` namespace, so install the demo in a separate environment. The current root `venv` has `opencv-contrib-python` but not the declared `opencv-python`, and `pip check` reports that mismatch; it is not evidence of a clean install of the main requirements. A clean Git clone has not been verified. CPU-only or non-Windows environments must select appropriate PyTorch wheels and adapt the three Torch pins.
 
 The current project environment was used for repository tests, but a clean-clone installation is not claimed as verified. CPU-only and non-Windows installations may require the appropriate PyTorch and OpenCV packages; see `requirements.txt` and [Configuration](CONFIGURATION.md).
 

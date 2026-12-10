@@ -3,7 +3,7 @@
   const fileInput = $("video-file");
   const form = $("upload-form");
   const dropzone = $("video-dropzone");
-  const maxBytes = 1024 ** 3;
+  const maxBytes = Number(form.dataset.maxUploadBytes);
   const allowed = new Set([".mp4", ".avi", ".mov", ".mkv"]);
   let runId = "";
   let csrfToken = "";
@@ -184,7 +184,7 @@
     if (!file) return showError("Choose a video file first.");
     const suffix = `.${file.name.split(".").pop().toLowerCase()}`;
     if (!allowed.has(suffix)) return showError("Choose an MP4, AVI, MOV, or MKV video.");
-    if (file.size > maxBytes) return showError("This video exceeds the 1 GiB payload limit.");
+    if (file.size > maxBytes) return showError(`This video exceeds the ${$("video-file-guidance").textContent.split("up to ").pop()} payload limit.`);
     $("upload-button").disabled = true;
     $("progress-section").hidden = false;
     setProgress("Uploading video", 0, "The file is sent to the local VisionClass process.");

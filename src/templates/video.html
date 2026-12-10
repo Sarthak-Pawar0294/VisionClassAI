@@ -10,11 +10,11 @@
   <div class="video-rail">
     <section class="panel upload-panel" aria-labelledby="upload-title">
       <div class="panel-heading"><h2 id="upload-title">Choose a video</h2></div>
-      <form id="upload-form">
+      <form id="upload-form" data-max-upload-bytes="{{ max_upload_bytes }}">
         <label class="dropzone" id="video-dropzone" for="video-file" tabindex="0" aria-describedby="video-file-guidance">
           <span class="upload-art" aria-hidden="true">⇧</span>
           <strong>Drop a video here or browse</strong>
-          <span id="video-file-guidance">MP4, AVI, MOV or MKV - up to 1 GiB</span>
+          <span id="video-file-guidance">MP4, AVI, MOV or MKV - up to {{ max_upload_label }}</span>
           <span class="file-name" id="file-name">No file selected</span>
         </label>
         <input id="video-file" name="video" type="file" accept=".mp4,.avi,.mov,.mkv,video/mp4,video/x-msvideo,video/quicktime,video/x-matroska" required>

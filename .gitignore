@@ -55,6 +55,8 @@ class_samples/
 project_tree.txt
 
 # Generated, user-specific VisionClass evidence and run outputs
+data/reproducibility_20261208/
+data/phase6_annotation/
 data/diagnostics/
 data/long_validation/
 data/visionclass_runs/

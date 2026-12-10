@@ -144,7 +144,20 @@ def create_app(
 
     @app.get("/video")
     def video_page():
-        return render_template("video.html")
+        upload_limit = app.config["MAX_UPLOAD_BYTES"]
+        gib = 1024 ** 3
+        mib = 1024 ** 2
+        if upload_limit % gib == 0:
+            upload_limit_label = f"{upload_limit // gib} GiB"
+        elif upload_limit % mib == 0:
+            upload_limit_label = f"{upload_limit // mib} MiB"
+        else:
+            upload_limit_label = f"{upload_limit:,} bytes"
+        return render_template(
+            "video.html",
+            max_upload_bytes=upload_limit,
+            max_upload_label=upload_limit_label,
+        )
 
     @app.get("/analytics")
     def analytics_page():

@@ -13,8 +13,8 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
 ![YOLO11](https://img.shields.io/badge/Ultralytics-YOLO11-00FFFF?style=for-the-badge&logo=yolo&logoColor=black)
 ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-231%20passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)
-![Local](https://img.shields.io/badge/processing-local%20only-blue?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-259%20passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)
+![Local Flask app](https://img.shields.io/badge/Flask%20app-loopback%20only-blue?style=for-the-badge)
 
 [Features](#-features) ·
 [Architecture](#-architecture) ·
@@ -57,7 +57,7 @@ The expanded **Flask application** supports live webcam sessions, uploaded-video
 
 ### 🏷️ Detected behavior classes
 
-Matching the Roboflow **student_classroom_behavior** export:
+The six configured behavior labels are:
 
 `handrise` · `read` · `sleep` · `stand` · `using_electronic_devices` · `write`
 
@@ -141,10 +141,8 @@ Open **<http://127.0.0.1:8766/>**. The server binds only to `127.0.0.1` and is n
 
 Ordinary webcam and uploaded-video inference does **not** need the dataset.
 
-- Configured YAML: `datasets/student_classroom_behavior/data.yaml`
-- The YAML expects `train/images`, `valid/images`, and `test/images` beneath its dataset root.
-- Image and label payloads and ZIP archives are ignored by Git. The YAML, provenance notes, and utility scripts can be published separately.
-- The Roboflow export is licensed under **CC BY 4.0**. Obtain it from its source and follow the attribution requirements.
+- The training/evaluation default expects `datasets/student_classroom_behavior/data.yaml`, but the source-only release candidate excludes that YAML, dataset README metadata, and all image/label payloads pending rights review. Provision a rights-cleared dataset export and set `VISIONCLASS_DATASET_YAML` to its YAML path before training or evaluation.
+- Local Roboflow metadata has declared **CC BY 4.0**. Publisher authority, attribution scope, and separate image/person rights remain unresolved. The dataset configuration, metadata, images, and labels are not included in this source-only candidate.
 - A sample video at `data/videos/classroom.mp4` is optional for the web app. Use another local video through the Video Analysis page, or set `VISIONCLASS_VIDEO` for the standalone CLI.
 
 </details>
@@ -171,7 +169,7 @@ Defaults for the model, dataset, inference, and training live in `src/config.py`
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `VISIONCLASS_DATASET_YAML` | Path to the YOLO `data.yaml` | — |
+| `VISIONCLASS_DATASET_YAML` | Path to the YOLO `data.yaml` | `datasets/student_classroom_behavior/data.yaml` in the local development layout; not included in the source-only candidate |
 | `VISIONCLASS_BEHAVIOR_MODEL` | Optional path to an alternative behavior checkpoint | `runs/detect/runs/phase6/visionclass_960-2/weights/best.pt` under the project root |
 | `VISIONCLASS_PERSON_MODEL` | Path to the person `yolo11n.pt` | `yolo11n.pt` |
 | `VISIONCLASS_VIDEO` | Input classroom video (standalone CLI) | — |
@@ -260,11 +258,11 @@ Standalone development utilities now use the `scripts.*` package paths below. Pr
 
 The `-B` and `-p no:cacheprovider` flags avoid writing Python bytecode and `.pytest_cache`.
 
-The latest full-suite run after the source reorganization passed **245 tests** on 2026-12-05 (`venv\Scripts\pytest.exe -q -p no:cacheprovider`).
+The latest full-suite run passed **259 tests** on 2026-12-09 (`venv\Scripts\python.exe -m pytest -q`). This is local test evidence, not proof of a clean-clone install or model availability.
 
 ## ⚠️ Limitations & responsible use
 
-- **Quality varies.** Detection depends on camera angle, lighting, occlusion, and the chosen checkpoint. A held-out test-set evaluation is recorded in `data/phase10_1_final_model_evaluation_report.md`; it does not establish performance in every classroom or production readiness.
+- **Quality varies.** Detection depends on camera angle, lighting, occlusion, and the chosen checkpoint. A local held-out evaluation report may exist at `data/phase10_1_final_model_evaluation_report.md`, but generated evaluation reports are not part of the source-only release candidate and must be provisioned separately if needed. It does not establish performance in every classroom or production readiness.
 - **Observations, not facts.** Behavior boxes are model outputs. Tracker IDs are video-scoped labels and do not establish real-world identity.
 - **No inference of intent.** Do not use behavior labels to infer comprehension, motivation, or misconduct.
 - **Privacy first.** Use classroom footage only with appropriate permission and a lawful basis. Keep identifiable media and run data local, and handle them according to applicable privacy requirements.
@@ -296,7 +294,7 @@ VisionClass/
 ├── tests/
 ├── data/
 ├── datasets/
-│   └── student_classroom_behavior/   # canonical six-class dataset
+│   └── tools/                        # source utility; dataset export provisioned separately
 ├── runs/                     # training artifacts (gitignored)
 ├── requirements.txt
 └── README.md
@@ -324,16 +322,21 @@ VisionClass/
 | [Development workflow and tests](docs/DEVELOPMENT.md) | Contributor workflow |
 | [Configuration reference](docs/CONFIGURATION.md) | Every setting and override |
 | [Known limitations](docs/KNOWN_LIMITATIONS.md) | Evidence boundaries |
+| [Third-party notices inventory](THIRD_PARTY_NOTICES.md) | Preliminary local environment inventory; not a complete release notice bundle or SBOM |
+| [ZeroGPU POC](deploy/zerogpu_poc/README.md) | Separate Gradio adapter; actual Hugging Face ZeroGPU execution is unverified |
+| [Hugging Face Space bundle](deploy/huggingface_space/README.md) | Experimental deployment bundle and validation requirements |
 
 ## 📄 License
 
-The source code is licensed under the terms in [`LICENSE`](LICENSE). The YOLO11 model and its weights, and the Roboflow dataset, are governed by their own licenses and are not covered by this repository's license.
+The project is preparing a source release under AGPL-3.0, subject to final rights review. **No project `LICENSE` file is currently included, so this repository does not yet state a project license grant.** Do not infer a license from this draft release plan or the AGPL-licensed Ultralytics dependency. Model checkpoints, dataset images/labels, IBM Plex fonts, and third-party dependencies have separate terms; weights and dataset payloads are not included here.
+
+The [third-party inventory](THIRD_PARTY_NOTICES.md) is a preliminary snapshot of local dependency environments, not a complete source-release notice package, final SBOM, or license opinion. IBM Plex font files retain their separate SIL Open Font License 1.1 notice at `src/static/fonts/OFL.txt`.
 
 ---
 
 <div align="center">
 
 Built with **YOLO11**, **PyTorch**, **OpenCV**, and **Flask**.
-The dataset is a Roboflow export licensed under **CC BY 4.0**.
+Dataset configuration and assets are provisioned separately; rights remain under review.
 
 </div>
