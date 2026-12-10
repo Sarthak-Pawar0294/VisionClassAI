@@ -31,7 +31,8 @@ def test_release_manifest_allowlist_excludes_assets_secrets_and_local_artifacts(
 
     selected = {path.as_posix() for path in release.collect_source_files(tmp_path)}
 
-    assert selected == {"README.md", "src/app.py", "THIRD_PARTY_NOTICES.md"}
+    assert selected == {"README.md", "src/app.py"}
+    assert "THIRD_PARTY_NOTICES.md" not in selected
     assert "scripts/validate-agents.sh" not in selected
     assert "scripts/validate-all.sh" not in selected
     for forbidden in (
@@ -63,8 +64,8 @@ def test_built_candidate_manifest_hashes_only_allowlisted_source(tmp_path: Path)
     assert manifest["project_license"] == "NOT_DECLARED"
     assert manifest["separately_licensed_assets"][0]["notice_path"] == "src/static/fonts/OFL.txt"
     assert len(manifest["separately_licensed_assets"]) == 1
-    assert manifest["third_party_dependency_notices"]["inventory_path"] == "THIRD_PARTY_NOTICES.md"
-    assert manifest["third_party_dependency_notices"]["status"].startswith("PRELIMINARY_LOCAL_INVENTORY_NOT_A_FINAL")
+    assert manifest["third_party_dependency_notices"]["inventory_path"] is None
+    assert manifest["third_party_dependency_notices"]["status"] == "NOT_INCLUDED_NO_FINAL_NOTICE_BUNDLE_AVAILABLE"
     assert {item["path"] for item in manifest["files"]} == expected_source
     for excluded in (
         "scripts/validate-all.ps1",
@@ -75,8 +76,8 @@ def test_built_candidate_manifest_hashes_only_allowlisted_source(tmp_path: Path)
     ):
         assert excluded not in expected_source
         assert not (destination / excluded).exists()
-    assert "THIRD_PARTY_NOTICES.md" in expected_source
-    assert (destination / "THIRD_PARTY_NOTICES.md").is_file()
+    assert "THIRD_PARTY_NOTICES.md" not in expected_source
+    assert not (destination / "THIRD_PARTY_NOTICES.md").exists()
     for entry in manifest["files"]:
         source_file = destination / entry["path"]
         assert entry["sha256"] == hashlib.sha256(source_file.read_bytes()).hexdigest()

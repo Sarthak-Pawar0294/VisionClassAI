@@ -1,0 +1,9 @@
+# Hugging Face supplies a supported ZeroGPU torch runtime. Keep torchvision
+# unpinned so its wheel resolves against that installed torch minor version.
+# Gradio is selected by Space sdk_version; spaces and huggingface_hub are
+# platform-managed. Do not add the local POC versions of those packages here.
+torchvision
+ultralytics==8.4.160
+opencv-python==4.11.0.86
+numpy==1.26.4
+lap==0.5.13

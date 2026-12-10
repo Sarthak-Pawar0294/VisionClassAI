@@ -1,0 +1,12 @@
+# Local POC environment. Hugging Face Spaces manages its own Gradio/ZeroGPU runtime packages.
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+ultralytics==8.4.160
+opencv-python==4.11.0.86
+numpy==1.26.4
+lap==0.5.13
+gradio==5.49.1
+spaces==0.53.0
+huggingface_hub==1.33.0

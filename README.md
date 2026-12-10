@@ -322,7 +322,6 @@ VisionClass/
 | [Development workflow and tests](docs/DEVELOPMENT.md) | Contributor workflow |
 | [Configuration reference](docs/CONFIGURATION.md) | Every setting and override |
 | [Known limitations](docs/KNOWN_LIMITATIONS.md) | Evidence boundaries |
-| [Third-party notices inventory](THIRD_PARTY_NOTICES.md) | Preliminary local environment inventory; not a complete release notice bundle or SBOM |
 | [ZeroGPU POC](deploy/zerogpu_poc/README.md) | Separate Gradio adapter; actual Hugging Face ZeroGPU execution is unverified |
 | [Hugging Face Space bundle](deploy/huggingface_space/README.md) | Experimental deployment bundle and validation requirements |
 
@@ -330,7 +329,7 @@ VisionClass/
 
 The project is preparing a source release under AGPL-3.0, subject to final rights review. **No project `LICENSE` file is currently included, so this repository does not yet state a project license grant.** Do not infer a license from this draft release plan or the AGPL-licensed Ultralytics dependency. Model checkpoints, dataset images/labels, IBM Plex fonts, and third-party dependencies have separate terms; weights and dataset payloads are not included here.
 
-The [third-party inventory](THIRD_PARTY_NOTICES.md) is a preliminary snapshot of local dependency environments, not a complete source-release notice package, final SBOM, or license opinion. IBM Plex font files retain their separate SIL Open Font License 1.1 notice at `src/static/fonts/OFL.txt`.
+No complete third-party source-release notice package or final SBOM is included. IBM Plex font files retain their separate SIL Open Font License 1.1 notice at `src/static/fonts/OFL.txt`.
 
 ---
 

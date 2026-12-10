@@ -52,7 +52,6 @@ INCLUDE_PATTERNS = (
     "deploy/zerogpu_poc/README.md",
     "deploy/zerogpu_poc/app.py",
     "deploy/zerogpu_poc/requirements.txt",
-    "THIRD_PARTY_NOTICES.md",
 )
 
 EXCLUDED_CATEGORIES = {
@@ -64,7 +63,7 @@ EXCLUDED_CATEGORIES = {
     "secrets and local configuration": "Only the secret-free .env.example is allowlisted; actual .env files and credential files cannot enter the candidate.",
     "personal development workflow": ".agent/, .agents/, .gemini/, .gsd/, adapters/, model_capabilities.yaml, and validators tied to those hidden workflows are excluded from the public app source package.",
     "broken development aggregators": "scripts/validate-all.ps1 and .sh depend on intentionally excluded GSD validators and are omitted rather than shipped broken.",
-    "third-party notices limitations": "THIRD_PARTY_NOTICES.md is included as a preliminary local-environment inventory only; it is not a complete release notice bundle or final SBOM.",
+    "third-party notices limitations": "The preliminary local-environment inventory is not included; this candidate does not provide a complete release notice bundle or final SBOM.",
     "internal release/audit records": "The owner-permission checklist, draft release plan, and repository audit reports are internal release-control records, not product source files.",
     "project license": "No LICENSE file exists. The candidate is marked NOT READY and this script does not create a license grant.",
 }
@@ -202,8 +201,8 @@ def prepare_source_release(destination: Path, repository_root: Path = REPOSITORY
             },
         ],
         "third_party_dependency_notices": {
-            "inventory_path": "THIRD_PARTY_NOTICES.md",
-            "status": "PRELIMINARY_LOCAL_INVENTORY_NOT_A_FINAL_SBOM_OR_NOTICE_BUNDLE",
+            "inventory_path": None,
+            "status": "NOT_INCLUDED_NO_FINAL_NOTICE_BUNDLE_AVAILABLE",
         },
         "files": entries,
         "excluded_categories": EXCLUDED_CATEGORIES,
